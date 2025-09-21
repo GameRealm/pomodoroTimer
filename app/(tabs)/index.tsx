@@ -1,98 +1,101 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { ImageBackground, Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
+import { TimerContext } from './TimerContext';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function TimerPage() {
+  const { workTime, breakTime } = useContext(TimerContext);
 
-export default function HomeScreen() {
+  const [secondsLeft, setSecondsLeft] = useState(workTime * 60);
+  const [isRunning, setIsRunning] = useState(false);
+  const [isWorkTime, setIsWorkTime] = useState(true);
+  const [endTime, setEndTime] = useState<number | null>(null);
+
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (!isRunning) {
+      setSecondsLeft(isWorkTime ? workTime * 60 : breakTime * 60);
+    }
+  }, [workTime, breakTime, isWorkTime, isRunning]);
+
+  useEffect(() => {
+    if (isRunning && endTime) {
+      intervalRef.current = setInterval(() => {
+        const diff = Math.max(0, Math.floor((endTime - Date.now()) / 1000));
+        setSecondsLeft(diff);
+
+        if (diff <= 0) {
+          Vibration.vibrate(1000);
+          if (isWorkTime) {
+            setIsWorkTime(false);
+            setEndTime(Date.now() + breakTime * 60 * 1000);
+            setSecondsLeft(breakTime * 60);
+          } else {
+            setIsWorkTime(true);
+            setIsRunning(false);
+            setEndTime(null);
+            setSecondsLeft(workTime * 60);
+          }
+        }
+      }, 1000);
+    }
+
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [isRunning, endTime, isWorkTime, workTime, breakTime]);
+
+  const formatTime = (secs: number) => {
+    const minutes = Math.floor(secs / 60);
+    const seconds = secs % 60;
+    return `${minutes.toString().padStart(2,'0')}:${seconds.toString().padStart(2,'0')}`;
+  };
+
+  const toggleTimer = () => {
+    if (!isRunning) {
+      setEndTime(Date.now() + secondsLeft * 1000);
+      setIsRunning(true);
+    } else {
+      setIsRunning(false);
+      setEndTime(null);
+    }
+  };
+
+  const handleReset = () => {
+    setIsRunning(false);
+    setEndTime(null);
+    setSecondsLeft(isWorkTime ? workTime * 60 : breakTime * 60);
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <ImageBackground
+      source={isWorkTime ? require('../../assets/background.png') : require('../../assets/night.png')}
+      style={styles.background}
+    >
+      <View style={styles.container}>
+        <Text style={styles.modeText}>{isWorkTime ? 'Work' : 'Break'}</Text>
+        <Text style={styles.timer}>{formatTime(secondsLeft)}</Text>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+        <Pressable
+          style={[styles.button, { backgroundColor: isRunning ? '#ff4d4d' : '#4CAF50' }]}
+          onPress={toggleTimer}
+        >
+          <Text style={styles.buttonText}>{isRunning ? 'Stop' : 'Start'}</Text>
+        </Pressable>
+
+        <Pressable style={[styles.button, { backgroundColor: '#2196F3' }]} onPress={handleReset}>
+          <Text style={styles.buttonText}>Reset</Text>
+        </Pressable>
+      </View>
+    </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  background: { flex:1, width:'100%', height:'100%' },
+  container: { flex:1, justifyContent:'center', alignItems:'center', backgroundColor:'rgba(0,0,0,0.3)' },
+  modeText: { fontSize:28, marginBottom:10, fontWeight:'bold', color:'#fff' },
+  timer: { fontSize:56, marginBottom:30, color:'#fff' },
+  button: { paddingVertical:15, paddingHorizontal:40, borderRadius:10, marginVertical:10 },
+  buttonText: { color:'#fff', fontSize:20, fontWeight:'bold' }
 });
